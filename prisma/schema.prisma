@@ -1,0 +1,248 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AdminRole {
+  OWNER
+  STAFF
+}
+
+enum Channel {
+  WEBSITE
+  AMAZON
+  FLIPKART
+  MEESHO
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+
+enum PaymentMethod {
+  PREPAID
+  COD
+  MARKETPLACE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+}
+
+enum StockReason {
+  OPENING
+  PURCHASE
+  SALE
+  CANCEL
+  RETURN
+  CORRECTION
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  RECEIVED
+  REFUNDED
+}
+
+model AdminUser {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String
+  passwordHash   String
+  role           AdminRole @default(STAFF)
+  active         Boolean   @default(true)
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  createdAt      DateTime  @default(now())
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  slug     String    @unique
+  active   Boolean   @default(true)
+  products Product[]
+}
+
+model Product {
+  id          String          @id @default(cuid())
+  sku         String          @unique
+  name        String
+  description String          @default("")
+  price       Decimal         @db.Decimal(10, 2)
+  mrp         Decimal         @db.Decimal(10, 2)
+  costPrice   Decimal         @default(0) @db.Decimal(10, 2)
+  stock       Int             @default(0)
+  safetyStock Int             @default(2)
+  images      String[]        @default([])
+  active      Boolean         @default(true)
+  categoryId  String
+  category    Category        @relation(fields: [categoryId], references: [id])
+  items       OrderItem[]
+  wishlisted  WishlistItem[]
+  movements   StockMovement[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  hsn         String          @default("")
+  gstRate     Int             @default(18)
+  flipkartFsn String?
+  reviews     Review[]
+}
+
+model StockMovement {
+  id        String      @id @default(cuid())
+  productId String
+  product   Product     @relation(fields: [productId], references: [id])
+  change    Int
+  reason    StockReason
+  channel   Channel?
+  note      String      @default("")
+  createdAt DateTime    @default(now())
+
+  @@index([productId, createdAt])
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  email     String?  @unique
+  name      String
+  phone     String?
+  blocked   Boolean  @default(false)
+  orders    Order[]
+  addresses Address[]
+  wishlist  WishlistItem[]
+  createdAt DateTime @default(now())
+  reviews   Review[]
+}
+
+model Order {
+  id            String        @id @default(cuid())
+  channel       Channel
+  externalId    String?
+  status        OrderStatus   @default(CONFIRMED)
+  paymentMethod PaymentMethod
+  paymentStatus PaymentStatus @default(PENDING)
+  total         Decimal       @db.Decimal(10, 2)
+  address       String        @default("")
+  city          String        @default("")
+  pincode       String        @default("")
+  customerId    String?
+  customer      Customer?     @relation(fields: [customerId], references: [id])
+  items         OrderItem[]
+  returns       ReturnRequest[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@unique([channel, externalId])
+  discount        Decimal  @default(0) @db.Decimal(10, 2)
+  shippingFee     Decimal  @default(0) @db.Decimal(10, 2)
+  couponCode      String?
+  shipName        String   @default("")
+  shipPhone       String   @default("")
+  shipState       String   @default("")
+  razorpayOrderId String?  @unique
+  paymentId       String?
+  shipmentId      String?
+  awb             String?
+  shiprocketId    String?
+  refundId        String?
+  whatsappOptIn   Boolean  @default(false)
+  invoiceNo       Int?     @unique
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id])
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  name      String
+  price     Decimal @db.Decimal(10, 2)
+  costPrice Decimal @db.Decimal(10, 2)
+  quantity  Int
+  hsn       String  @default("")
+  gstRate   Int     @default(18)
+}
+
+model ReturnRequest {
+  id        String       @id @default(cuid())
+  orderId   String
+  order     Order        @relation(fields: [orderId], references: [id])
+  reason    String
+  status    ReturnStatus @default(REQUESTED)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+model LoginCode {
+  email     String   @id
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  sentAt    DateTime @default(now())
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+  name       String
+  phone      String
+  line       String
+  city       String
+  state      String
+  pincode    String
+
+  @@index([customerId])
+}
+
+model WishlistItem {
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id])
+
+  @@id([customerId, productId])
+}
+
+model Coupon {
+  code       String    @id
+  percent    Int?
+  flat       Decimal?  @db.Decimal(10, 2)
+  minTotal   Decimal   @default(0) @db.Decimal(10, 2)
+  usageLimit Int       @default(100)
+  used       Int       @default(0)
+  expiresAt  DateTime?
+  active     Boolean   @default(true)
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id])
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+  rating     Int
+  comment    String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@unique([productId, customerId])
+}
+
+model Counter {
+  name  String @id
+  value Int    @default(0)
+}

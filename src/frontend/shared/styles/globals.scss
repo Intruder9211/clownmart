@@ -1,0 +1,40 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body), system-ui, sans-serif;
+  line-height: 1.5;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading), var(--font-body), sans-serif;
+  line-height: 1.2;
+}
+
+:focus-visible {
+  outline: 2px solid #ddaa55;
+  outline-offset: 2px;
+}
+
+.brand img.logo {
+  display: block;
+  width: auto;
+  height: 52px;
+}
+
+/* the logo is navy, so dark backgrounds need a white tile behind it */
+aside .brand picture,
+.shopfoot .brand picture,
+.top .brand picture,
+.login .brand picture {
+  background: #fff;
+  border-radius: 12px;
+  padding: 6px 10px;
+}
